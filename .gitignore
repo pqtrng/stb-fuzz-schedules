@@ -1,0 +1,14 @@
+# Build output
+build/
+*.o
+
+# Editor / tooling
+.zed/
+.cache/
+
+# macOS
+.DS_Store
+
+# AFL++ output
+fuzz_read
+out/
