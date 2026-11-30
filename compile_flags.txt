@@ -1,3 +1,7 @@
 -Ithird_party/stb
 -Wall
 -Wextra
+-D__AFL_FUZZ_INIT()=void __afl_fuzz_init_stub(void)
+-D__AFL_FUZZ_TESTCASE_BUF=((unsigned char *)0)
+-D__AFL_FUZZ_TESTCASE_LEN=((int)read(0, 0, 0))
+-D__AFL_LOOP(x)=0
