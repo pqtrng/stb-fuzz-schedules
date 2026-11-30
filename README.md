@@ -1,0 +1,104 @@
+# stb-fuzz-schedules
+
+## What
+
+A small experiment comparing two AFL++ power schedules, `explore` and `fast`, on
+[stb_image](https://github.com/nothings/stb), seeded with PNG files. The harnesses
+do not restrict the input format, so mutated inputs can also reach stb's other
+decoders.
+
+**Status: work in progress, no results yet.**
+
+## Layout
+
+| Path             | Contents                                                     |
+|------------------|--------------------------------------------------------------|
+| `harness/`       | Fuzzing harnesses (see [Harnesses](#harnesses))              |
+| `seeds/`         | 8 PNG seed files (see [Seeds](#seeds))                       |
+| `third_party/stb`| Git submodule, pinned to commit `6199bf7` (stb_image v2.28)  |
+| `Makefile`       | Builds all binaries into `build/`; runs inside the container |
+
+## Requirements
+
+- Docker.
+- The AFL++ image, pinned by digest (AFL++ 5.04a, clang 20.1.2). Do not use `latest`:
+
+  ```
+  sha256:4616a24e6e6d78ee6610c1b05f8719536925e246df0f3a112e0f405e3b97c825
+  ```
+
+The binaries are Linux ELF files, so building happens inside the container, not on
+the host.
+
+## Build & run
+
+Clone with the submodule:
+
+```sh
+git clone --recursive https://github.com/pqtrng/stb-fuzz-schedules.git
+cd stb-fuzz-schedules
+```
+
+If you cloned without `--recursive`, run `git submodule update --init`.
+
+Start the container with the repository mounted at `/src`:
+
+```sh
+AFL_DIGEST=sha256:4616a24e6e6d78ee6610c1b05f8719536925e246df0f3a112e0f405e3b97c825
+docker run -it --rm -v "$PWD":/src -w /src "aflplusplus/aflplusplus@$AFL_DIGEST" bash
+```
+
+Inside the container:
+
+```sh
+make          # builds build/fuzz_read, build/fuzz_persistent, build/read_image
+make check    # decodes every seed with build/read_image; fails on any ASan report
+```
+
+Fuzz the file-mode harness (input passed as a file path via `@@`):
+
+```sh
+afl-fuzz -i seeds -o out_file -- ./build/fuzz_read @@
+```
+
+Fuzz the persistent harness (input delivered through shared memory, no `@@`):
+
+```sh
+afl-fuzz -i seeds -o out_persist -- ./build/fuzz_persistent
+```
+
+Add `-p explore` or `-p fast` to choose the power schedule (`explore` is the default
+in this AFL++ version). Use a fresh `-o` directory for each run. `make clean` removes
+only `build/` and never touches `out*/`.
+
+## Harnesses
+
+Both fuzzing harnesses call `stbi_load_from_memory` with the same arguments and are
+built the same way (`afl-clang-fast`, AddressSanitizer). Only the input path differs.
+
+- `harness/read_image.c` → `build/fuzz_read`: file mode, the baseline. AFL++ writes
+  each test case to a file and starts the target with its path.
+- `harness/fuzz_persistent.c` → `build/fuzz_persistent`: persistent mode with
+  shared-memory test cases. One process decodes up to 1000 inputs in a loop.
+  Each input is copied into a heap buffer of exactly its length before decoding. The
+  shared-memory buffer is larger than the input, so without the copy a read past
+  the end of the input would land in valid memory and ASan would not report it.
+
+`build/read_image` is built from `harness/read_image.c` with plain `clang` and
+`-fsanitize=address -g`, with no AFL++ instrumentation. Use it to replay a crash
+file by hand:
+
+```sh
+./build/read_image out_persist/default/crashes/<file>
+```
+
+## Seeds
+
+The 8 seeds in `seeds/` are byte-identical copies of files from **PngSuite** by
+Willem van Schaik. They come from the copy stb ships in
+`third_party/stb/tests/pngsuite/primary/`.
+
+> Permission to use, copy, modify and distribute these images for any purpose and
+> without fee is hereby granted. (c) Willem van Schaik, 1996, 2011
+
+The license file is at `third_party/stb/tests/pngsuite/PngSuite.LICENSE`.

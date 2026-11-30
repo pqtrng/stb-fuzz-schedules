@@ -10,5 +10,5 @@ build/
 .DS_Store
 
 # AFL++ output
-fuzz_read
 out/
+out_*/
