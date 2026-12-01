@@ -100,8 +100,34 @@ Editor setup: `pyrightconfig.json` points basedpyright at `.venv/`. Create it on
 on the host, not in the container:
 
 ```sh
-uv venv && uv pip install --python .venv pandas pandas-stubs matplotlib
+uv venv
+uv pip install --python .venv pandas pandas-stubs matplotlib scipy scipy-stubs
 ```
+
+## Crash triage
+
+AFL++ saves one crash file per new path to a crash, not per bug. Triage replays each
+file in a fresh process and groups them by ASan signature.
+
+Inside the container, replay every file in a `crashes/` directory with
+`build/read_image`:
+
+```sh
+./scripts/replay_crashes.sh out_exp/05_explore/default/crashes
+```
+
+This writes each file's stderr and exit code to `out_exp/05_explore/triage/<id>.log`
+and `<id>.exit`. It uses `ASAN_OPTIONS=detect_leaks=0:handle_abort=1`, so a failed
+`assert()` also gets a stack trace. On the host, group the results:
+
+```sh
+uv run scripts/group_crashes.py out_exp/05_explore/default/crashes \
+    out_exp/05_explore/triage results
+```
+
+`results/crash_triage.csv` has one row per crash file, `results/crash_bugs.csv` one
+row per bug. A bug is the ASan error type, the access, and the first 3 frames in
+`stb_image.h`. `results/crash_notes.md` matches each bug to an upstream issue.
 
 ## Harnesses
 
@@ -123,6 +149,16 @@ file by hand:
 ```sh
 ./build/read_image out_persist/default/crashes/<file>
 ```
+
+## Limitations
+
+- Both harnesses pass `&channels` to `stbi_load_from_memory` without initialising it
+  (`harness/read_image.c:46`, `harness/fuzz_persistent.c:24`). In the PIC decoder,
+  stb can read it back as `req_comp` before setting it, so whether a crash lands in
+  bug B1 (NULL read) or B2 (assertion) depends on stack garbage, not only on the
+  input (see `results/crash_notes.md`). The harnesses are left unchanged so the
+  binaries match the experiment's `target_hash`; the next run should initialise
+  `channels = 0` in both.
 
 ## Seeds
 

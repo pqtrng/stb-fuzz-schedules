@@ -1,0 +1,3 @@
+bug,count,error_type,access,frames,smallest_file
+B1,21,SEGV,READ,stbi__convert_format:1786|stbi__pic_load:6534|stbi__load_main:1158,"id:000006,sig:11,src:001372,time:3427945,execs:43102650,op:frameshift,rep:0"
+B2,6,assertion-failure,,stbi__convert_format:1758|stbi__pic_load:6534|stbi__load_main:1158,"id:000000,sig:06,src:001356,time:3270850,execs:41006485,op:havoc,rep:1"
