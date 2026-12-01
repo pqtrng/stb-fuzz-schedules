@@ -7,7 +7,61 @@ A small experiment comparing two AFL++ power schedules, `explore` and `fast`, on
 do not restrict the input format, so mutated inputs can also reach stb's other
 decoders.
 
-**Status: work in progress, no results yet.**
+## Results
+
+After 1 hour per run, there is no detectable difference in coverage between the two
+schedules at n=5 runs each.
+
+![Edges found over time, median and range per schedule](results/coverage_time.png)
+
+![Edges found over executions, median and range](results/coverage_execs.png)
+
+| Metric | Median fast / explore | Fast wins (of 25 pairs) | p | A12 |
+|---|---|---|---|---|
+| `edges_found` after 1 h | 1272 / 1258 | 13 | 1 | 0.52 |
+| `edges_at_cut` (exploratory) | 1206 / 1017 | 20 | 0.1508 | 0.8 |
+
+From `results/stats.csv`: two-sided exact Mann-Whitney U, A12 of fast vs explore.
+"Fast wins" is the `U` column. `edges_at_cut` is coverage at 18,991,014 execs, the
+shortest run (run 9); it is exploratory because the metric was chosen after looking
+at the plots. Per-run values are in `results/final_edges.csv`.
+
+- Crashes: 27 files, all in 1 of 10 runs (run 5, explore). All 27 reproduce,
+  giving 2 signatures from 1 root cause in the PIC decoder. This re-found and
+  triaged a known bug: stb issue [#1452]; CVE-2023-43898 is linked in the issue
+  thread. Details in [`results/crash_notes.md`](results/crash_notes.md).
+- Hangs: 7 to 27 per run. AFL++ saves an input as a hang only if it still times
+  out when re-run with a 1000 ms limit (`hang_tmout`), so each took over 1 s;
+  not triaged.
+
+[#1452]: https://github.com/nothings/stb/issues/1452
+
+## Experiment design
+
+| Fixed across all 10 runs | Value |
+|---|---|
+| AFL++ image | `aflplusplus/aflplusplus@sha256:4616a24e…c825` (AFL++ 5.04a) |
+| Repository commit | `9c320f5` |
+| stb commit | `6199bf7` (stb_image v2.28) |
+| Seeds | the 8 PNG files in `seeds/` |
+| Harness | `build/fuzz_persistent`, `-t 20` (ms) |
+| Duration | 1 hour per run (`-V 3600`) |
+| Machine | one host, runs one after another, never in parallel |
+| **Varied** | only the power schedule: `-p explore` or `-p fast` |
+
+Run order is E F F E E F F E E F (E = explore, F = fast). The machine's speed
+drifts over the day, and this order spreads the early, middle and late slots over
+both schedules, so neither one gets all the slow hours.
+
+To rerun, from a clean working tree on the host
+([`scripts/run_experiment.sh`](scripts/run_experiment.sh)):
+
+```sh
+caffeinate -i ./scripts/run_experiment.sh
+```
+
+[`results/runs.tsv`](results/runs.tsv) logs the image, both commits, and each run's
+start and end time, exit code and exact command (repository path shown as `$PWD`).
 
 ## Layout
 
@@ -152,6 +206,20 @@ file by hand:
 
 ## Limitations
 
+- n=5 runs per schedule is small. With 5 vs 5, fast must win at least 23 of the 25
+  pairs for the exact test to give p < 0.05. Fast won 20/25 on `edges_at_cut` and
+  13/25 on `edges_found`. Klees et al. (2018) use 30 runs per configuration.
+- One target, one seed set, 1 hour per run. The results say nothing about other
+  libraries or longer runs.
+- Speed varies from 19.0M to 47.4M execs per run (`total_execs`). Run 9 was slow
+  for the whole hour (`out_exp/09_explore/default/plot_data`), most likely because
+  of the machine, not the schedule. Explore averaged 36.8M execs and fast 28.8M, so
+  a comparison by exec count is confounded with speed.
+- `edges_found` counts edges in AFL++'s instrumentation map, not lines of source
+  code. The map has one slot per instrumented edge (`total_edges` 3612 in
+  `fuzzer_stats`), so the counts have no hash collisions.
+- Crashes appeared in only one run (1/5 explore vs 0/5 fast), so the two schedules'
+  ability to find crashes cannot be compared.
 - Both harnesses pass `&channels` to `stbi_load_from_memory` without initialising it
   (`harness/read_image.c:46`, `harness/fuzz_persistent.c:24`). In the PIC decoder,
   stb can read it back as `req_comp` before setting it, so whether a crash lands in
