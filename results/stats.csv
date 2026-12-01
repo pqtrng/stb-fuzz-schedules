@@ -1,0 +1,3 @@
+metric,n_fast,n_explore,median_fast,median_explore,U,p,A12_fast_vs_explore
+edges_found,5,5,1272,1258,13,1,0.52
+edges_at_cut,5,5,1206,1017,20,0.1508,0.8

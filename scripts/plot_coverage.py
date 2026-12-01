@@ -90,6 +90,15 @@ def forward_fill(x: FloatArray, y: FloatArray, grid: FloatArray) -> FloatArray:
     return out
 
 
+def at_cut(run: Run, cut: float) -> float:
+    """edges_found of one run at total_execs == cut (the exec plot's cut)."""
+    grid = np.array([cut], dtype=np.float64)
+    filled = forward_fill(run.col("total_execs"), run.col("edges_found"), grid)
+    value = float(filled[0])
+    assert not np.isnan(value), f"run {run.run}: no data at {cut:,.0f} execs"
+    return value
+
+
 def median_curve(runs: Sequence[Run], xcol: str, grid: FloatArray) -> FloatArray:
     filled = np.vstack(
         [forward_fill(r.col(xcol), r.col("edges_found"), grid) for r in runs]
@@ -204,6 +213,7 @@ def main() -> None:
         [
             {"run": r.run, "schedule": r.schedule}
             | {c: int(r.df[c].iloc[-1]) for c in FINAL_COLS}
+            | {"edges_at_cut": int(at_cut(r, last))}
             for r in runs
         ]
     )

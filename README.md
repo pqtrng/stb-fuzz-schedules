@@ -81,6 +81,21 @@ dependencies are declared inline (PEP 723), so `uv` installs them:
 uv run scripts/plot_coverage.py out_exp results
 ```
 
+`final_edges.csv` also has `edges_at_cut`: each run's `edges_found` at the exec count
+where the median on `coverage_execs.png` is cut (the shortest run's `total_execs`).
+
+## Comparing schedules (on the host)
+
+`scripts/compare_schedules.py` reads `final_edges.csv` and, for `edges_found` and
+`edges_at_cut`, writes the median per schedule, a two-sided exact Mann-Whitney U
+test of fast vs explore, and the Vargha-Delaney A12 of fast vs explore to
+`results/stats.csv`. It stops if a value appears in both schedules, since the exact
+test does not handle ties:
+
+```sh
+uv run scripts/compare_schedules.py results/final_edges.csv results
+```
+
 Editor setup: `pyrightconfig.json` points basedpyright at `.venv/`. Create it once
 on the host, not in the container:
 
