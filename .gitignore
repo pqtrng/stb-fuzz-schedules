@@ -12,3 +12,6 @@ build/
 # AFL++ output
 out/
 out_*/
+
+# Python
+.venv/

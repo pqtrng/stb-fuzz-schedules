@@ -71,6 +71,23 @@ Add `-p explore` or `-p fast` to choose the power schedule (`explore` is the def
 in this AFL++ version). Use a fresh `-o` directory for each run. `make clean` removes
 only `build/` and never touches `out*/`.
 
+## Plotting coverage (on the host)
+
+`scripts/plot_coverage.py` reads `out_exp/NN_<schedule>/default/plot_data` and writes
+`coverage_time.png`, `coverage_execs.png` and `final_edges.csv` to `results/`. Its
+dependencies are declared inline (PEP 723), so `uv` installs them:
+
+```sh
+uv run scripts/plot_coverage.py out_exp results
+```
+
+Editor setup: `pyrightconfig.json` points basedpyright at `.venv/`. Create it once
+on the host, not in the container:
+
+```sh
+uv venv && uv pip install --python .venv pandas pandas-stubs matplotlib
+```
+
 ## Harnesses
 
 Both fuzzing harnesses call `stbi_load_from_memory` with the same arguments and are
